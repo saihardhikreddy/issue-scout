@@ -123,3 +123,11 @@ def test_repo_json_follows_top_and_policy_only():
     assert [i["number"] for i in report_to_dict(report, top=2)["issues"]] == [1, 2]
     only = report_to_dict(report, top=2, policy_only=True)
     assert only["issues"] == [] and only["policy"]["verdict"] == "none"
+
+
+def test_repo_json_hides_excluded_policies_unless_asked():
+    issues = [Issue("o/r", n, "t", "u", datetime.now(timezone.utc), 0, False, []) for n in (1, 2)]
+    banned = RepoReport("o/r", 10, Policy("banned"), issues)
+    assert report_to_dict(banned)["issues"] == []
+    assert report_to_dict(banned)["policy"]["verdict"] == "banned"
+    assert [i["number"] for i in report_to_dict(banned, all_policies=True)["issues"]] == [1, 2]
