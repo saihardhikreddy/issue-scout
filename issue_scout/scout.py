@@ -141,6 +141,8 @@ def graphql(query: str, variables: dict | None = None, *, retries: int = 3) -> d
     cmd = ["gh", "api", "graphql", "-f", f"query={query}"]
     for key, value in (variables or {}).items():
         flag = "-F" if isinstance(value, (int, bool)) or value is None else "-f"
+        if isinstance(value, bool):  # gh -F reads only lowercase true/false as booleans
+            value = "true" if value else "false"
         if value is not None:
             cmd += [flag, f"{key}={value}"]
     for attempt in range(retries + 1):

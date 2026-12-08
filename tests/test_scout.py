@@ -273,6 +273,26 @@ def test_graphql_returns_data(monkeypatch):
     assert scout.graphql("{ viewer { login } }") == {"viewer": {"login": "me"}}
 
 
+def test_graphql_sends_typed_variables(monkeypatch):
+    import subprocess
+
+    from issue_scout import scout
+
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, '{"data": {}}', "")
+    monkeypatch.setattr(scout.subprocess, "run", run)
+    scout.graphql("q", {"first": 5, "flag": True, "off": False, "name": "x", "after": None})
+    cmd = seen[0]
+    # Python's str(True) is "True", which gh would send as a string, not a Boolean.
+    assert ["-F", "flag=true"] == cmd[cmd.index("flag=true") - 1:cmd.index("flag=true") + 1]
+    assert "off=false" in cmd and "first=5" in cmd
+    assert cmd[cmd.index("name=x") - 1] == "-f"
+    assert not any(arg.startswith("after=") for arg in cmd)
+
+
 def test_graphql_garbled_output_raises_gh_error(monkeypatch):
     import pytest
 
