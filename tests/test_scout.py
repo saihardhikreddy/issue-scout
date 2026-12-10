@@ -348,3 +348,74 @@ def test_policy_evidence_is_centred_on_the_match():
     assert "do not accept AI-generated" in policy.evidence
     assert policy.evidence.startswith("...") and policy.evidence.endswith("...")
     assert len(policy.evidence) <= 206
+
+
+# --- scan_repo ---------------------------------------------------------------
+
+def _repo_data(issues, contributing=None, name="Owner/Repo"):
+    data = {"nameWithOwner": name, "stargazerCount": 1200, "isArchived": False,
+            "isFork": False, "primaryLanguage": {"name": "Python"},
+            "issues": {"nodes": issues}}
+    if contributing is not None:
+        data["f2"] = {"text": contributing}  # POLICY_FILES[2] is CONTRIBUTING.md
+    return data
+
+
+def test_scan_repo_filters_sorts_and_tags_issues(monkeypatch):
+    from issue_scout import scout
+
+    issues = [
+        node(1, days_ago=20),                            # kept, older so lower
+        node(2, days_ago=1, labels=["good first issue"]),  # kept, best
+        node(3, days_ago=45),                            # too old for 30 days
+        node(4, days_ago=2, comments=5),                 # too busy
+        node(5, days_ago=2, timeline=[{"source": {          # claimed by an open PR here
+            "number": 9, "state": "OPEN", "url": "https://github.com/Owner/Repo/pull/9"}}]),
+    ]
+    calls = []
+
+    def fake(query, variables=None, **kw):
+        calls.append(variables)
+        return {"repository": _repo_data(issues, "We welcome the thoughtful use of AI tools.")}
+
+    monkeypatch.setattr(scout, "graphql", fake)
+    report = scout.scan_repo("owner/repo")
+    assert calls == [{"owner": "owner", "name": "repo", "first": 40}]
+    assert report.error is None
+    assert report.repo == "Owner/Repo"  # GitHub's spelling, not the one typed
+    assert report.stars == 1200 and report.policy.verdict == "welcome"
+    assert [i.number for i in report.issues] == [2, 1]
+    assert all(i.stars == 1200 and i.policy is report.policy for i in report.issues)
+
+    claimed = scout.scan_repo("owner/repo", include_claimed=True)
+    assert 5 in [i.number for i in claimed.issues]
+
+
+def test_scan_repo_reports_missing_repo_and_gh_errors(monkeypatch):
+    from issue_scout import scout
+
+    monkeypatch.setattr(scout, "graphql", lambda query, variables=None, **kw: {"repository": None})
+    report = scout.scan_repo("ghost/none")
+    assert report.error == "repository not found" and report.issues == []
+
+    def failing(query, variables=None, **kw):
+        raise scout.GhError("HTTP 502")
+
+    monkeypatch.setattr(scout, "graphql", failing)
+    report = scout.scan_repo("o/r")
+    assert report.error == "HTTP 502" and report.policy.verdict == "none"
+
+
+def test_symlinked_policy_file_is_followed(monkeypatch):
+    from issue_scout import scout
+
+    queries = []
+
+    def fake(query, variables=None, **kw):
+        queries.append(query)
+        return {"repository": {"t0": {"text": "We do not accept AI-generated pull requests."}}}
+
+    monkeypatch.setattr(scout, "graphql", fake)
+    policy = scout.policy_from_repo_data("o/r", {"f2": {"text": "docs/CONTRIBUTING.md\n"}})
+    assert policy.verdict == "banned" and policy.source == "CONTRIBUTING.md"
+    assert '"HEAD:docs/CONTRIBUTING.md"' in queries[0]
