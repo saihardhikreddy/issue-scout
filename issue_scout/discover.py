@@ -240,8 +240,10 @@ def discover(opts: DiscoverOptions) -> list[Issue]:
             found.setdefault(issue.url, issue)
 
     if opts.require_labels and opts.labels:
-        wanted = {label.lower() for label in opts.labels}
-        found = {url: i for url, i in found.items() if any(lb.lower() in wanted for lb in i.labels)}
+        # Strip as the searches do (_unique), so "--label ' bug'" still keeps issues labelled bug.
+        wanted = {label.strip().lower() for label in opts.labels if label.strip()}
+        found = {url: i for url, i in found.items()
+                 if any(lb.strip().lower() in wanted for lb in i.labels)}
 
     candidates = [
         i for i in found.values()

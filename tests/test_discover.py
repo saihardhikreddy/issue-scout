@@ -141,3 +141,8 @@ def test_repeated_labels_languages_and_topics_are_searched_once():
     assert issue_queries[0].endswith("label:bug")
     for query in build_repo_queries(opts):
         assert query.count("language:") == 1 and query.count("topic:") == 1
+
+
+def test_label_filter_ignores_surrounding_spaces(monkeypatch):
+    opts = DiscoverOptions(labels=["  Good First Issue "], require_labels=True, per_repo=0)
+    assert _discover_with(monkeypatch, opts) == ["https://x/1"]
