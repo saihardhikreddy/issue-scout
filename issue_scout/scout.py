@@ -187,6 +187,8 @@ class Policy:
 
 
 _BLOCK_START = re.compile(r"\s*(?:#|[-*+]\s|\d+[.)]\s|\.\. )")
+# The underline of a setext Markdown or reStructuredText heading ("=====", "-----", "~~~~~").
+_UNDERLINE = re.compile(r"\s*([=\-~^])\1{2,}\s*$")
 
 
 def policy_passages(text: str) -> list[str]:
@@ -194,11 +196,20 @@ def policy_passages(text: str) -> list[str]:
 
     CONTRIBUTING files are usually wrapped at about 80 columns, so a sentence such as
     "We do not accept AI-generated\npull requests" spans two lines. A blank line, a
-    list item or a heading starts a new passage, and a heading stands alone.
+    list item or a heading starts a new passage, and a heading stands alone. An underlined
+    heading ("Contributing" over "============", common in .rst files) stands alone too, and
+    its underline is dropped instead of being glued into the evidence.
     """
     passages: list[list[str]] = []
     current: list[str] = []
     for line in text.splitlines():
+        if _UNDERLINE.match(line):
+            if len(current) > 1:
+                passages.append(current[:-1])
+            if current:
+                passages.append(current[-1:])
+            current = []
+            continue
         if not line.strip() or _BLOCK_START.match(line):
             if current:
                 passages.append(current)

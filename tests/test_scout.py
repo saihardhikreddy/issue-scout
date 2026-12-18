@@ -340,6 +340,22 @@ def test_policy_passages_split_on_blank_lines_headings_and_list_items():
     ]
 
 
+def test_policy_passages_split_underlined_headings():
+    from issue_scout.scout import policy_passages
+
+    text = "Intro\nAI policy\n=========\nWe do not accept AI-generated\npull requests.\n\n----\n\nThanks"
+    assert policy_passages(text) == [
+        "Intro", "AI policy", "We do not accept AI-generated pull requests.", "Thanks",
+    ]
+
+
+def test_policy_evidence_has_no_heading_underline():
+    text = "Contributing\n============\nWe do not accept AI-generated code.\n"
+    policy = classify_policy({"CONTRIBUTING.rst": text})
+    assert policy.verdict == "banned"
+    assert policy.evidence == "We do not accept AI-generated code."
+
+
 def test_policy_evidence_is_centred_on_the_match():
     filler = "Lorem ipsum dolor sit amet. " * 20
     text = filler + "We do not accept AI-generated code. " + filler
