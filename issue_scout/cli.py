@@ -80,6 +80,11 @@ def positive_days(text: str) -> float:
     return value
 
 
+# GitHub's own rules: owners are letters, digits and single hyphens; repository names also allow
+# "." and "_". Anything else can't exist, so say so before spending an API call on it.
+OWNER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+
 GITHUB_PREFIX = re.compile(r"^(?:(?:https?://)?(?:www\.)?github\.com/|git@github\.com:)", re.IGNORECASE)
 
 
@@ -100,6 +105,11 @@ def repo_name(text: str) -> str:
     name = name.removesuffix(".git")
     if not slash or not owner or not name or "/" in name:
         raise argparse.ArgumentTypeError(f"{text!r} is not owner/name, e.g. pytest-dev/pytest")
+    # A name copied out of a list ("pytest-dev/pytest," or "Textualize/rich)") or with a space
+    # in it was sent as-is and came back as "repository not found", which hid the stray character.
+    if not OWNER_RE.match(owner) or not NAME_RE.match(name) or name in (".", ".."):
+        raise argparse.ArgumentTypeError(
+            f"{text!r} has characters a GitHub repository name can't have; expected owner/name, e.g. pytest-dev/pytest")
     return f"{owner}/{name}"
 
 

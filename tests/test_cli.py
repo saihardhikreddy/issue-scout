@@ -100,6 +100,18 @@ def test_repo_names_accept_pasted_github_links(capsys):
             repo_name(bad)
 
 
+def test_repo_names_with_stray_characters_are_refused():
+    import pytest
+
+    from issue_scout.cli import repo_name
+
+    for bad in ("pytest-dev/pytest,", "Textualize/rich)", "pytest dev/pytest", "owner/na me", "-x/y", "a/.."):
+        with pytest.raises(argparse.ArgumentTypeError, match="characters"):
+            repo_name(bad)
+    for good in ("Kludex/starlette", "a-b/c.d_e-f", "x/.github"):
+        assert repo_name(good) == good
+
+
 def test_repeated_repos_are_scanned_once_whatever_the_case():
     from issue_scout.cli import unique_repos
 
