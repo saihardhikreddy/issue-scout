@@ -1,7 +1,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 
-from issue_scout.cli import build_parser, color, report_to_dict, wants_color
+from issue_scout.cli import build_parser, color, ignored_search_options, report_to_dict, wants_color
 from issue_scout.scout import Issue, Policy, RepoReport, keep_issue, lit
 
 
@@ -143,3 +143,14 @@ def test_repo_json_hides_excluded_policies_unless_asked():
     assert report_to_dict(banned)["issues"] == []
     assert report_to_dict(banned)["policy"]["verdict"] == "banned"
     assert [i["number"] for i in report_to_dict(banned, all_policies=True)["issues"]] == [1, 2]
+
+
+def test_ignored_search_options_lists_only_changed_search_flags():
+    p = build_parser()
+    assert ignored_search_options(p.parse_args(["o/r"]), p) == []
+    # --days and --top apply to named repos too, so they are not reported.
+    assert ignored_search_options(p.parse_args(["o/r", "--days", "5", "--top", "3"]), p) == []
+    a = p.parse_args(["o/r", "-l", "rust", "--min-stars", "100", "--any-script", "--query", "org:x"])
+    assert ignored_search_options(a, p) == ["--language", "--min-stars", "--any-script", "--query"]
+    # Passing a search option at its default value changes nothing, so it is not reported either.
+    assert ignored_search_options(p.parse_args(["o/r", "--strategy", "both"]), p) == []

@@ -122,6 +122,21 @@ def unique_repos(repos: list[str]) -> list[str]:
     return list(seen.values())
 
 
+# Options from the "search all of GitHub" group. With named repos or a preset they do nothing,
+# and `issue-scout pytest-dev/pytest -l rust` used to scan pytest without a word about the -l.
+SEARCH_ONLY = {
+    "language": "--language", "topic": "--topic", "label": "--label", "min_stars": "--min-stars",
+    "repo_limit": "--repo-limit", "search_limit": "--search-limit", "strategy": "--strategy",
+    "any_script": "--any-script", "per_repo": "--per-repo", "query": "--query",
+}
+
+
+def ignored_search_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -> list[str]:
+    """The search-only options given a non-default value, in the order of SEARCH_ONLY."""
+    return [flag for dest, flag in SEARCH_ONLY.items()
+            if getattr(args, dest) != parser.get_default(dest)]
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="issue-scout",
@@ -253,7 +268,8 @@ def print_discoveries(issues: list[Issue], args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")  # titles can hold any character
@@ -286,6 +302,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print_discoveries(issues, args)
         return 0
+
+    ignored = ignored_search_options(args, parser)
+    if ignored:
+        print(f"note: {', '.join(ignored)} only {'applies' if len(ignored) == 1 else 'apply'} when searching "
+              "all of GitHub; ignored with named repos or --preset", file=sys.stderr)
 
     days = args.days or 30
     with ThreadPoolExecutor(max_workers=4) as pool:
