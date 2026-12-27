@@ -137,6 +137,17 @@ def ignored_search_options(args: argparse.Namespace, parser: argparse.ArgumentPa
             if getattr(args, dest) != parser.get_default(dest)]
 
 
+# And the other way round: these only change a scan of named repos, so a GitHub-wide search
+# (`issue-scout --policy-only`) used to run in full and ignore them without a word.
+REPOS_ONLY = {"fetch": "--fetch", "policy_only": "--policy-only"}
+
+
+def ignored_repo_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -> list[str]:
+    """The named-repo-only options given a non-default value, in the order of REPOS_ONLY."""
+    return [flag for dest, flag in REPOS_ONLY.items()
+            if getattr(args, dest) != parser.get_default(dest)]
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="issue-scout",
@@ -283,6 +294,10 @@ def main(argv: list[str] | None = None) -> int:
     repos = unique_repos(repos)
 
     if not repos:
+        ignored = ignored_repo_options(args, parser)
+        if ignored:
+            print(f"note: {', '.join(ignored)} only {'applies' if len(ignored) == 1 else 'apply'} to named repos "
+                  "or --preset; ignored when searching all of GitHub", file=sys.stderr)
         labels = args.label if args.label is not None else list(DEFAULT_LABELS)
         if any(label.lower() == "any" for label in labels):
             labels = []

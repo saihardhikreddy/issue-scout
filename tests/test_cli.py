@@ -1,7 +1,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 
-from issue_scout.cli import build_parser, color, ignored_search_options, report_to_dict, wants_color
+from issue_scout.cli import build_parser, color, ignored_repo_options, ignored_search_options, report_to_dict, wants_color
 from issue_scout.scout import Issue, Policy, RepoReport, keep_issue, lit
 
 
@@ -154,3 +154,13 @@ def test_ignored_search_options_lists_only_changed_search_flags():
     assert ignored_search_options(a, p) == ["--language", "--min-stars", "--any-script", "--query"]
     # Passing a search option at its default value changes nothing, so it is not reported either.
     assert ignored_search_options(p.parse_args(["o/r", "--strategy", "both"]), p) == []
+
+
+def test_ignored_repo_options_lists_only_changed_repo_flags():
+    p = build_parser()
+    assert ignored_repo_options(p.parse_args([]), p) == []
+    # Options both modes use are never reported.
+    assert ignored_repo_options(p.parse_args(["--days", "5", "--top", "3", "--json"]), p) == []
+    assert ignored_repo_options(p.parse_args(["--policy-only", "--fetch", "10"]), p) == ["--fetch", "--policy-only"]
+    # The default value given out loud changes nothing, so it isn't reported.
+    assert ignored_repo_options(p.parse_args(["--fetch", "40"]), p) == []
