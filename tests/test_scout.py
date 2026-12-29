@@ -227,6 +227,19 @@ def test_failed_policy_lookup_is_not_cached(tmp_path, monkeypatch):
     assert scout._load_cache()["o/r"]["verdict"] == "welcome"
 
 
+def test_repo_missing_from_a_batch_is_not_cached(tmp_path, monkeypatch):
+    from issue_scout import scout
+
+    monkeypatch.setattr(scout, "CACHE_DIR", tmp_path)
+    # gh exits non-zero but still prints the data it got: r1 errored and came back null.
+    partial = {"r0": {"isArchived": False, "f0": {"text": "AI-assisted contributions are welcome."}},
+               "r1": None}
+    monkeypatch.setattr(scout, "graphql", lambda query, variables=None, **kw: partial)
+    got = scout.fetch_policies(["o/a", "o/b"])
+    assert got["o/a"].verdict == "welcome" and got["o/b"].verdict == "none"
+    assert set(scout._load_cache()) == {"o/a"}
+
+
 def test_stale_or_broken_cache_entries_are_refetched(tmp_path, monkeypatch):
     import json
     import time

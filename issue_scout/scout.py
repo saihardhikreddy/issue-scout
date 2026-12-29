@@ -369,8 +369,11 @@ def fetch_policies(repos: list[str], *, batch: int = 10, use_cache: bool = True)
             repo_data = (data or {}).get(f"r{i}")
             policy = policy_from_repo_data(repo, repo_data) if repo_data else Policy("none")
             result[repo] = policy
-            if data is None:
-                continue  # a failed request says nothing about the policy; retry next run
+            if not repo_data:
+                # A failed request, or a batch that came back without this repo (a partial
+                # error, or a repository we can't see), says nothing about its policy: look it
+                # up again next run instead of remembering "no policy" for a week.
+                continue
             cache[repo.lower()] = {"at": now, "verdict": policy.verdict,
                                    "source": policy.source, "evidence": policy.evidence}
     if use_cache:
