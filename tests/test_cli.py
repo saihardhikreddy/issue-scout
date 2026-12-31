@@ -70,11 +70,16 @@ def test_parser_rejects_out_of_range_numbers(capsys):
 def test_days_must_be_positive_and_repos_need_an_owner(capsys):
     import pytest
 
-    for argv in (["--days", "0"], ["--days", "-3"], ["--days", "nan"], ["--min-stars", "-1"]):
+    for argv in (["--days", "0"], ["--days", "-3"], ["--days", "nan"], ["--days", "inf"], ["--days", "1e9"],
+                 ["--min-stars", "-1"]):
         with pytest.raises(SystemExit):
             build_parser().parse_args(argv)
     assert "more than 0" in capsys.readouterr().err
     assert build_parser().parse_args(["--days", "0.5"]).days == 0.5
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--days", "inf"])
+    assert "at most" in capsys.readouterr().err
+    assert build_parser().parse_args(["--days", "3650"]).days == 3650
     with pytest.raises(SystemExit):
         build_parser().parse_args(["pytest"])
     assert "not owner/name" in capsys.readouterr().err

@@ -69,6 +69,9 @@ def int_range(low: int, high: int | None = None):
     return parse
 
 
+MAX_DAYS = 10000  # about 27 years, back to before GitHub opened in 2008
+
+
 def positive_days(text: str) -> float:
     """--days must be above 0: 0 used to fall back to the default (14 or 30) without a word."""
     try:
@@ -77,6 +80,10 @@ def positive_days(text: str) -> float:
         raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
     if not value > 0:  # also refuses nan
         raise argparse.ArgumentTypeError(f"must be more than 0, got {text}")
+    # "--days inf" or "--days 1e9" passed and then crashed with an OverflowError traceback when
+    # the cut-off date was worked out (it falls before year 1). GitHub is younger than this anyway.
+    if value > MAX_DAYS:
+        raise argparse.ArgumentTypeError(f"must be at most {MAX_DAYS} (GitHub has no older issues), got {text}")
     return value
 
 
